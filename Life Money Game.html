@@ -1,0 +1,213 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Life Money Game</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f3f1ec;--pn:#fff;--tx:#1b2430;--mu:#6a7684;--ln:#d9d5cb;--gd:#0b7a45;--bd:#c0302b;--wn:#9a6700;--in:#1d55c4;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0f1720;--pn:#16212d;--tx:#dbe5ef;--mu:#8696a7;--ln:#26364a;--gd:#5fd38d;--bd:#ff7a70;--wn:#f2c14e;--in:#7db3ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1720;--pn:#16212d;--tx:#dbe5ef;--mu:#8696a7;--ln:#26364a;--gd:#5fd38d;--bd:#ff7a70;--wn:#f2c14e;--in:#7db3ff;color-scheme:dark}
+html,body{height:100%;margin:0}
+*{box-sizing:border-box}
+body{background:var(--bg);color:var(--tx);font:400 14px/1.55 "IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;display:flex;flex-direction:column}
+#bar{background:var(--pn);border-bottom:1px solid var(--ln);padding:8px 14px;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:12.5px}
+#bar b{font-weight:600}
+#log{flex:1;overflow-y:auto;padding:12px 14px;max-width:860px;width:100%;margin:0 auto}
+.l{white-space:pre-wrap;word-break:break-word}
+.cmd{color:var(--in);margin-top:8px}
+.good{color:var(--gd)}.bad{color:var(--bd)}.warn{color:var(--wn)}.mu{color:var(--mu)}.hd{font-weight:600}
+form{display:flex;gap:8px;padding:10px 14px;border-top:1px solid var(--ln);background:var(--pn);max-width:none}
+form span{color:var(--in);font-weight:600;padding-top:7px}
+input{flex:1;min-width:0;background:transparent;border:0;color:var(--tx);font:inherit;font-size:16px;padding:6px 0;outline:none}
+form:focus-within{border-top-color:var(--in)}
+</style>
+</head>
+<body>
+<div id="bar" aria-live="polite"></div>
+<div id="log" role="log"></div>
+<form id="f" autocomplete="off"><span>&gt;</span><input id="in" aria-label="Type a command" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Type here and press Enter"></form>
+<script>
+(function(){
+var K="lifegame_v1",GOAL=48,L=document.getElementById("log"),B=document.getElementById("bar"),S;
+var SK=["cooking","language","engineering","medicine","sports"];
+var SKN={cooking:"Cooking",language:"Linguistics",engineering:"Engineering",medicine:"Medicine",sports:"Sports"};
+var SKA={cook:"cooking",cooking:"cooking",lang:"language",language:"language",linguistics:"language",eng:"engineering",engineering:"engineering",med:"medicine",medicine:"medicine",sport:"sports",sports:"sports"};
+var JOBS=[["Shop assistant",16000,{}],["Data-entry clerk",20000,{}],["Support executive",26000,{language:1}],["Chef",32000,{cooking:2}],["Fitness coach",36000,{sports:2}],["Translator",42000,{language:3}],["Software engineer",60000,{engineering:3}],["Junior doctor",80000,{medicine:4}]];
+var PH={jio:[299,3],airtel:[349,4],vi:[299,2],bsnl:[199,1]};
+var SUB={netflix:649,prime:299,hotstar:299};
+var HOME=[["Living with family",0,0,0],["PG room",6000,600,150],["Rented flat",15000,1500,300],["Own house",0,2200,500]];
+var FOOD=[["Home cooking",4000,2],["Mixed",7500,0],["Eating out",13000,-4]];
+var TR={1:["Saver","wants cost 10% less"],2:["Foodie","starts with Cooking 1"],3:["Gamer","games give more joy but hook you faster"],4:["Social","movies give more joy"]};
+var ASSET={fd:["Fixed deposit","safe, about 7% a year"],index:["Index fund","medium risk, long-term growth"],gold:["Gold","low risk, steady"],stock:["Single stocks","high risk, wild swings"]};
+function fresh(){var k={};SK.forEach(function(s){k[s]=0});var x={};SK.forEach(function(s){x[s]=0});
+return{stage:"name",name:"",sex:"",trait:0,month:1,health:80,happy:70,cash:5000,banks:[],debt:0,job:null,jm:0,sk:k,xp:x,t:3,side:0,home:1,food:1,phone:"jio",net:false,subs:{netflix:false,prime:false,hotstar:false},ins:false,plat:{playstore:1,steam:1,ps:0,xbox:0},gm:0,gs:0,inv:{fd:0,index:0,gold:0,stock:0},prop:null,fl:[],mo:{inc:0,need:0,want:0,sav:0},rm:1,crash:0,over:false}}
+function save(){try{localStorage.setItem(K,JSON.stringify(S))}catch(e){}}
+function load(){try{var r=localStorage.getItem(K);if(r){var o=JSON.parse(r);if(o&&o.stage){S=o;return true}}}catch(e){}return false}
+function R(n){return (n<0?"-":"")+"₹"+Math.abs(Math.round(n)).toLocaleString("en-IN")}
+function rnd(a,b){return a+Math.random()*(b-a)}
+function nrm(){var s=0;for(var i=0;i<6;i++)s+=Math.random();return s-3}
+function cl(v){return Math.max(0,Math.min(100,v))}
+function out(t,c){var d=document.createElement("div");d.className="l "+(c||"");d.textContent=t;L.appendChild(d);L.scrollTop=L.scrollHeight}
+function bar(v){var n=Math.round(v/10);return "["+"#".repeat(n)+"-".repeat(10-n)+"]"}
+function bankTot(){return S.banks.reduce(function(a,b){return a+b.bal},0)}
+function propVal(){return 2000000*Math.pow(1.004,S.prop.paid)}
+function flVal(f){return 800000*Math.pow(1.004,f.paid)}
+function loan(amt,p){return amt*Math.max(0,1-p/120)}
+function invTot(){return S.inv.fd+S.inv.index+S.inv.gold+S.inv.stock}
+function nw(){var v=bankTot()+S.cash+invTot()-S.debt;if(S.prop)v+=propVal()-loan(1600000,S.prop.paid);S.fl.forEach(function(f){v+=flVal(f)-loan(640000,f.paid)});return Math.round(v)}
+function head(){B.textContent="";if(S.stage!=="play"){return}
+var p=[["",S.name+", age "+(22+Math.floor((S.month-1)/12))],["Month ",S.month+"/"+GOAL],["Health ",bar(S.health)+" "+Math.round(S.health)],["Joy ",bar(S.happy)+" "+Math.round(S.happy)],["Cash ",R(S.cash)],["Banks ",R(bankTot())],["Debt ",R(S.debt)],["Net worth ",R(nw())],["Time left ",S.t+"/3"]];
+p.forEach(function(x){var s=document.createElement("span");var b=document.createElement("b");b.textContent=x[1];s.appendChild(document.createTextNode(x[0]));s.appendChild(b);B.appendChild(s)})}
+function pay(a,cat){a=Math.round(a);if(a<=0)return;S.mo[cat]=(S.mo[cat]||0)+a;var r=a;
+S.banks.forEach(function(b){var t=Math.min(b.bal,r);b.bal-=t;r-=t});
+if(r>0){var c=Math.min(S.cash,r);S.cash-=c;r-=c}
+if(r>0){S.debt+=r;out("Short by "+R(r)+". It went on your credit card at 3% interest a month.","bad")}}
+function recv(a){if(S.banks.length)S.banks[0].bal+=a;else S.cash+=a}
+function take(a){var r=a;S.banks.forEach(function(b){var t=Math.min(b.bal,r);b.bal-=t;r-=t});return a-r}
+function useT(){if(S.t<1){out("No time left this month. Type next to move on.","warn");return false}S.t--;return true}
+function tax(g){return Math.max(0,.05*(Math.min(g,50000)-20000))+.15*Math.max(0,g-50000)}
+function netF(){return .8+.1*PH[S.phone][1]}
+function intro(){out("LIFE MONEY GAME","hd");out("You will live "+GOAL+" months. Earn, spend, save and invest. Real-life hurdles will hit you. Everything is text: read and type.","mu");blank();out("What is your name?","warn")}
+function blank(){out("\u00a0")}
+function setup(t){
+if(S.stage==="name"){S.name=(t||"Alex").slice(0,16);S.stage="sex";out("Hi "+S.name+". Are you a man or a woman?","warn");return}
+if(S.stage==="sex"){S.sex=/^w/i.test(t)?"woman":"man";S.stage="trait";out("Pick a personality (type 1 to 4):","warn");for(var i=1;i<=4;i++)out(i+". "+TR[i][0]+": "+TR[i][1]);return}
+var n=parseInt(t,10);if(!(n>=1&&n<=4)){out("Type a number from 1 to 4.","warn");return}
+S.trait=n;if(n===2)S.sk.cooking=1;S.stage="play";
+blank();out("You are "+S.name+", a 22-year-old "+S.sex+" ("+TR[n][0]+"). You live with family and have "+R(S.cash)+" in your wallet and no job.","hd");
+out("First steps: type job, then bank open sbi. Cash in your wallet can be stolen, so a bank account comes first. Type help any time, and roadmap for do and don’t.","good");head();save()}
+var C={},AL={s:"status",gym:"exercise",h:"help",tips:"roadmap",i:"invest",d:"deposit",w:"withdraw",n:"next"};
+C.help=function(){["status            full life summary","job / job apply N / job quit","bank / bank open NAME / deposit AMT [bank#] / withdraw AMT [bank#] / transfer FROM TO AMT","home 1-4 (4 = buy house)    food 1-3","phone jio|airtel|vi|bsnl    internet on|off","sub netflix|prime|hotstar on|off    insure on|off","learn cooking|language|engineering|medicine|sports","exercise  rest  movie  gig  freelance   (each uses 1 of 3 time slots)","play AMT steam|playstore|ps|xbox    buy ps|xbox|flat|house","invest fd|index|gold|stock AMT      sell ASSET AMT|all","repay AMT    next (end the month)    roadmap    report    reset"].forEach(function(x){out(x)})};
+C.status=function(){var j=S.job?S.job.n+" at "+R(S.job.pay)+"/month":"none";
+out(S.name+", "+S.sex+", "+TR[S.trait][0]+", age "+(22+Math.floor((S.month-1)/12)),"hd");
+out("Home: "+HOME[S.home-1][0]+(S.prop?" (loan left "+R(loan(1600000,S.prop.paid))+")":"")+"   Food: "+FOOD[S.food-1][0]);
+out("Job: "+j);out("Phone: "+S.phone+"   Internet: "+(S.net?"on":"off")+"   Subs: "+(Object.keys(S.subs).filter(function(k){return S.subs[k]}).join(", ")||"none")+"   Insurance: "+(S.ins?"on":"off"));
+out("Skills: "+SK.map(function(s){return SKN[s]+" "+S.sk[s]+"/5"}).join(", "));
+out("Cash "+R(S.cash)+"   Debt "+R(S.debt));
+if(!S.banks.length)out("No bank account yet.","warn");S.banks.forEach(function(b,i){out((i+1)+". "+b.n+": "+R(b.bal)+"  (interest "+b.r+"% a year, minimum balance "+R(b.m)+")")});
+out("Investments: FD "+R(S.inv.fd)+", Index "+R(S.inv.index)+", Gold "+R(S.inv.gold)+", Stocks "+R(S.inv.stock));
+out("Rental flats: "+S.fl.length+"   Net worth: "+R(nw()),"hd")};
+C.job=function(a){
+if(a[0]==="quit"){S.job=null;S.jm=0;out("You quit. No salary until you find another job.","warn");return}
+if(a[0]==="apply"){var j=JOBS[parseInt(a[1],10)-1];if(!j){out("Pick a number from the list.","warn");return}
+var ok=Object.keys(j[2]).every(function(k){return S.sk[k]>=j[2][k]});if(!ok){out("You do not have the skills yet. Learn first.","bad");return}
+S.job={n:j[0],pay:j[1]};S.jm=0;out("You are hired as "+j[0]+" at "+R(j[1])+"/month.","good");return}
+JOBS.forEach(function(j,i){var req=Object.keys(j[2]).map(function(k){return SKN[k]+" "+j[2][k]}).join(", ")||"no skills needed";out((i+1)+". "+j[0]+": "+R(j[1])+"/month ("+req+")")});out("Type job apply N. Skills raise pay by 4% a level, and you get a raise every 12 months.","mu")};
+C.bank=function(a){
+if(a[0]==="open"){var nm=(a.slice(1).join(" ")||"").toUpperCase().slice(0,14);if(!nm){out("Give a bank name, e.g. bank open hdfc","warn");return}
+if(S.banks.length>=4){out("Four accounts is enough to manage.","warn");return}
+S.banks.push({n:nm,bal:0,r:+rnd(3,4).toFixed(1),m:[1000,2000,5000][Math.floor(Math.random()*3)]});
+out("Opened "+nm+" account #"+S.banks.length+". "+(S.banks.length===1?"Salary now goes here.":"Spread money across banks to compare rates and fees."),"good");return}
+if(!S.banks.length){out("No accounts yet. Type bank open NAME.","warn");return}
+S.banks.forEach(function(b,i){out((i+1)+". "+b.n+": "+R(b.bal)+", "+b.r+"% a year, keep at least "+R(b.m)+" or pay a fee")})};
+C.deposit=function(a){var v=parseFloat(a[0]),b=S.banks[(parseInt(a[1],10)||1)-1];
+if(!b){out("Open a bank first: bank open NAME","warn");return}
+if(!(v>0)||v>S.cash){out("Enter an amount up to your cash ("+R(S.cash)+").","warn");return}
+S.cash-=v;b.bal+=v;S.mo.sav+=v;out("Deposited "+R(v)+" in "+b.n+".","good")};
+C.withdraw=function(a){var v=parseFloat(a[0]),b=S.banks[(parseInt(a[1],10)||1)-1];
+if(!b||!(v>0)||v>b.bal){out("Enter an amount up to that account’s balance.","warn");return}
+b.bal-=v;S.cash+=v;pay(20,"want");out("Withdrew "+R(v)+". ATM fee: ₹20. Cash in your wallet is risky.","warn")};
+C.transfer=function(a){var f=S.banks[parseInt(a[0],10)-1],t=S.banks[parseInt(a[1],10)-1],v=parseFloat(a[2]);
+if(!f||!t||f===t||!(v>0)||v>f.bal){out("Use: transfer FROM# TO# AMOUNT","warn");return}f.bal-=v;t.bal+=v;out("Moved "+R(v)+" from "+f.n+" to "+t.n+".","good")};
+C.home=function(a){var n=parseInt(a[0],10);if(!(n>=1&&n<=4)){HOME.forEach(function(h,i){out((i+1)+". "+h[0]+(i===1?": "+R(h[1])+"/month":i===2?": "+R(h[1])+"/month":i===3?": "+R(2000000)+" with "+R(400000)+" down, then EMI "+R(20270):""))});return}
+if(n===4){if(S.prop){out("You already own a house.","warn")}else out("Use: buy house","warn");return}
+if(S.prop){out("You own your house. Selling is not in this game.","warn");return}S.home=n;out("You now live in: "+HOME[n-1][0]+".","good")};
+C.food=function(a){var n=parseInt(a[0],10);if(!(n>=1&&n<=3)){FOOD.forEach(function(f,i){out((i+1)+". "+f[0]+" about "+R(f[1])+"/month, health "+(f[2]>0?"+":"")+f[2])});return}S.food=n;out("Food plan: "+FOOD[n-1][0]+".","good")};
+C.phone=function(a){if(!PH[a[0]]){out("Choose jio, airtel, vi or bsnl. Network quality affects freelance and gig income.","warn");return}S.phone=a[0];out("Phone plan: "+a[0]+", "+R(PH[a[0]][0])+"/month, network "+PH[a[0]][1]+"/4.","good")};
+C.internet=function(a){S.net=a[0]==="on";out("Home internet "+(S.net?"on (₹800/month). Freelance work needs it.":"off."),"good")};
+C.sub=function(a){if(!(a[0] in SUB)){out("Choose netflix, prime or hotstar, then on or off.","warn");return}S.subs[a[0]]=a[1]==="on";out(a[0]+" "+(S.subs[a[0]]?"on, "+R(SUB[a[0]])+"/month":"off")+". More than two subscriptions add no extra joy.","good")};
+C.insure=function(a){S.ins=a[0]==="on";out("Health insurance "+(S.ins?"on (₹800/month). Medical bills drop by 90%.":"off."),"good")};
+C.learn=function(a){var k=SKA[a[0]];if(!k){out("Choose: cooking, language, engineering, medicine or sports.","warn");return}
+if(S.sk[k]>=5){out(SKN[k]+" is already at the top.","good");return}var c=1500*(S.sk[k]+1);
+if(!useT())return;pay(c,"want");S.xp[k]++;S.happy=cl(S.happy+1);
+if(S.xp[k]>=2){S.xp[k]=0;S.sk[k]++;out(SKN[k]+" reached level "+S.sk[k]+"! Course cost "+R(c)+".","good")}else out("Studied "+SKN[k]+" for "+R(c)+". One more session for the next level.","good")};
+C.exercise=function(){if(!useT())return;S.health=cl(S.health+6);S.happy=cl(S.happy+2);out("Workout done. Health +6.","good")};
+C.rest=function(){if(!useT())return;S.health=cl(S.health+4);S.happy=cl(S.happy+4);out("You rested. Health +4, joy +4.","good")};
+C.movie=function(){if(!useT())return;pay(450*(S.trait===1?.9:1),"want");S.happy=cl(S.happy+(S.trait===4?12:8));out("Movie night, ₹450. Joy up.","good")};
+C.gig=function(){if(!useT())return;var e=Math.round(rnd(4000,7000)*netF());S.side+=e;S.health=cl(S.health-3);out("Gig work done. You will earn about "+R(e)+" (taxed at month end). Health -3.","good")};
+C.freelance=function(){var lv=Math.max(S.sk.engineering,S.sk.language);if(!S.net){out("You need home internet: internet on","bad");return}if(lv<1){out("Learn Engineering or Linguistics first.","bad");return}
+if(!useT())return;var e=Math.round((3000+3500*lv)*netF());S.side+=e;S.health=cl(S.health-3);out("Freelance project done: about "+R(e)+" coming at month end. Health -3.","good")};
+C.play=function(a){var v=parseFloat(a[0]),p=a[1];if(!(v>0)||!(p in S.plat)){out("Use: play AMOUNT steam|playstore|ps|xbox","warn");return}
+if(!S.plat[p]){out("You do not own that console. buy ps or buy xbox.","bad");return}if(!useT())return;
+pay(v,"want");S.gm+=v;var j=Math.min(v,1500)/1500*7*(S.trait===3?1.5:1);S.happy=cl(S.happy+j);out("You spent "+R(v)+" on "+p+". Joy +"+Math.round(j)+(v>1500?" (spending past ₹1,500 adds nothing)":"")+".","good")};
+C.buy=function(a){var w=a[0];
+if(w==="ps"||w==="xbox"){if(S.plat[w]){out("You already have it.","warn");return}pay(w==="ps"?50000:45000,"want");S.plat[w]=1;out("Console bought. Paying with debt is a classic trap.","warn")}
+else if(w==="flat"){if(bankTot()<160000){out("A rental flat needs "+R(160000)+" down in your bank. Price "+R(800000)+", EMI "+R(8100)+", rent about "+R(7500)+".","bad");return}take(160000);S.mo.sav+=160000;S.fl.push({paid:0});out("You bought a rental flat. Rent flows in monthly.","good")}
+else if(w==="house"){if(S.prop){out("You already own a house.","warn");return}if(bankTot()<400000+6*20270){out("Own house: down payment "+R(400000)+" plus a 6-month EMI buffer ("+R(6*20270)+"). Keep saving.","bad");return}take(400000);S.mo.sav+=400000;S.prop={paid:0};S.home=4;out("You own a "+R(2000000)+" house. EMI "+R(20270)+"/month.","good")}
+else out("Use: buy ps|xbox|flat|house","warn")};
+C.invest=function(a){var k=a[0],v=parseFloat(a[1]);if(!(k in S.inv)){Object.keys(ASSET).forEach(function(x){out(x+": "+ASSET[x][0]+", "+ASSET[x][1]+". You hold "+R(S.inv[x]))});return}
+if(!S.banks.length){out("Open a bank account first.","bad");return}if(!(v>0)||v>bankTot()){out("Enter an amount up to your bank total ("+R(bankTot())+").","warn");return}
+take(v);S.inv[k]+=v;S.mo.sav+=v;out("Invested "+R(v)+" in "+ASSET[k][0]+".","good")};
+C.sell=function(a){var k=a[0];if(!(k in S.inv)){out("Use: sell fd|index|gold|stock AMOUNT|all","warn");return}var v=a[1]==="all"?S.inv[k]:parseFloat(a[1]);if(!(v>0)||v>S.inv[k]){out("Not that much invested.","warn");return}
+S.inv[k]-=v;recv(v);out("Sold "+R(v)+" of "+ASSET[k][0]+".","good")};
+C.repay=function(a){var v=Math.min(parseFloat(a[0])||0,S.debt,bankTot());if(v<=0){out("Nothing to repay, or no bank money.","warn");return}take(v);S.debt-=v;out("Repaid "+R(v)+" of credit card debt.","good")};
+C.roadmap=function(){var t=[["STAGE 1: Foundation (months 1-3)",["DO open a bank account and find a job in week one.","DO set food to home cooking; it is cheapest and healthiest.","DON’T keep money as cash in your wallet."]],
+["STAGE 2: Safety net (months 4-9)",["DO build an emergency fund of 3 to 6 months of needs.","DO turn on health insurance (₹800/month).","DO keep needs near 50%, wants at 30% or less, savings 20% or more.","DON’T use the credit card for wants; it charges 36% a year."]],
+["STAGE 3: Grow (months 10-24)",["DO learn skills that raise pay: Engineering, Linguistics, Medicine.","DO exercise monthly and rest; health pays your salary.","DO invest in an index fund and gold, plus a fixed deposit.","DON’T put your emergency fund in stocks.","DON’T buy a console on credit, or keep unused subscriptions."]],
+["STAGE 4: Wealth (months 25-48)",["DO buy a house only with a 6-month EMI buffer.","DO open a second bank and compare fees and rates.","DO add income streams: freelance, rental flat.","DON’T put more than 30% of investments in single stocks.","DON’T share OTPs or chase tips; scams are real."]]];
+t.forEach(function(s){out(s[0],"hd");s[1].forEach(function(x){out(" "+x,/^DON/.test(x)?"bad":"good")});blank()})};
+C.report=function(){out("Net worth "+R(nw())+", health "+Math.round(S.health)+", joy "+Math.round(S.happy)+", skills "+SK.reduce(function(a,s){return a+S.sk[s]},0)+"/25.","hd")};
+C.reset=function(){S=fresh();L.textContent="";intro();head();save()};
+C.next=function(){var m=S.mo,inc=0,notes=[];out("--- Month "+S.month+" summary ---","hd");
+var gross=0;if(S.job){gross=S.job.pay*(1+.04*S.sk.language)*(1+.1*Math.floor(S.jm/12));if(S.health<30){gross*=.6;out("Poor health cut your work output by 40%.","bad")}S.jm++}
+gross+=S.side;S.side=0;var tx=tax(gross);
+if(gross>0){recv(gross-tx);inc+=gross;out("Income "+R(gross)+", tax "+R(tx)+", you received "+R(gross-tx)+(S.banks.length?" in "+S.banks[0].n:" as cash (no bank!)")+".","good");pay(0,"need");m.need+=tx}else out("No income this month.","warn");
+S.fl.forEach(function(f){recv(7500);inc+=7500;f.paid++;m.sav+=8100;take(8100);m.need+=700;take(700);out("Flat: rent +"+R(7500)+", EMI "+R(8100)+", upkeep "+R(700)+".")});
+var h=HOME[S.home-1],hp=0;
+if(S.prop){pay(20270,"need");S.prop.paid++}else pay(h[1]*S.rm,"need");
+var el=h[2]*rnd(.8,1.3),wa=h[3];pay(el,"need");pay(wa,"need");
+var fd=FOOD[S.food-1],fc=fd[1]*(1-.08*S.sk.cooking)*(S.trait===2?1.1:1),base=Math.min(fc,4000*(1-.08*S.sk.cooking));pay(base,"need");pay(fc-base,"want");
+pay(PH[S.phone][0],"need");if(S.net)pay(800,"need");if(S.ins)pay(800,"need");
+var sc=0;Object.keys(S.subs).forEach(function(k){if(S.subs[k]){pay(SUB[k]*(S.trait===1?.9:1),"want");sc++}});
+out("Bills paid: housing, power "+R(el)+", water, food, phone"+(S.net?", internet":"")+(sc?", "+sc+" subscription(s)":"")+".");
+S.banks.forEach(function(b){var i=b.bal*b.r/1200;b.bal+=i;if(b.bal<b.m){b.bal=Math.max(0,b.bal-150);m.want+=150;notes.push("Below minimum balance at "+b.n+": ₹150 fee.")}});
+if(!S.banks.length&&S.cash>1500&&Math.random()<.35){var st=Math.round(S.cash*.3);S.cash-=st;out("A pickpocket took "+R(st)+" from your wallet. A bank account is safer.","bad")}
+var r={fd:.006,index:.009+.04*nrm()/1.7,gold:.0045+.025*nrm()/1.7,stock:.01+.09*nrm()/1.7};
+if(S.crash){r.index=-.15;r.stock=-.25;S.crash=0;out("MARKET CRASH: index -15%, stocks -25%. Long-term investors wait it out.","bad")}
+var before=invTot();Object.keys(S.inv).forEach(function(k){S.inv[k]*=1+r[k]});
+if(before>0)out("Investments changed by "+R(invTot()-before)+".",invTot()>=before?"good":"bad");
+if(S.debt>0){var di=S.debt*.03;S.debt+=di;out("Credit card interest: "+R(di)+". Debt now "+R(S.debt)+".","bad")}
+var hd=FOOD[S.food-1][2]+2*S.sk.sports+S.sk.medicine*.7-(S.debt>0?3:0);S.health=cl(S.health+hd-1);
+S.happy=cl(S.happy-3-(S.home===1?2:0)+Math.min(sc,2)*2);
+S.gs=S.gm>3000?S.gs+1:0;if(S.gs>=2){S.health=cl(S.health-5);S.happy=cl(S.happy-5);out("Heavy gaming for months is hurting your health and mood.","bad")}S.gm=0;
+if(S.job&&S.month>6&&Math.random()<.06){S.job=null;S.jm=0;recv(gross);out("LAYOFF! Company cut jobs. You got one month’s pay as severance. Find a job.","bad")}
+if(Math.random()<(S.health<50?.3:.12)){var mc=rnd(6000,26000)*(1-.15*S.sk.medicine)*(S.ins?.1:1);S.health=cl(S.health-10);pay(mc,"need");out("Medical emergency: "+R(mc)+(S.ins?". Insurance covered most of it.":". Insurance would have saved you here."),S.ins?"warn":"bad")}
+if(Math.random()<.08){pay(6000,"need");out("Your phone screen cracked: repair ₹6,000.","bad")}
+if(Math.random()<.08){var sl=Math.min(4000,bankTot()+S.cash);pay(sl,"need");out("SCAM CALL: you shared an OTP and lost "+R(sl)+". Never share OTPs.","bad")}
+if(Math.random()<.1){pay(3000,"need");out("Power surge: extra electricity bill ₹3,000.","bad")}
+if(Math.random()<.1){pay(3000,"want");S.happy=cl(S.happy+5);out("Friend’s wedding: gift ₹3,000, joy +5.","warn")}
+if(Math.random()<.1){pay(5000,"want");S.happy=cl(S.happy+4);out("Festival season: gifts and travel ₹5,000, joy +4.","warn")}
+if(S.job&&Math.random()<.08){recv(S.job.pay*.5);inc+=S.job.pay*.5;out("Performance bonus: "+R(S.job.pay*.5)+"!","good")}
+if((S.home===2||S.home===3)&&Math.random()<.06){S.rm*=1.1;out("Landlord raised rent by 10%.","bad")}
+if(Math.random()<.07)S.crash=1;
+notes.forEach(function(n){out(n,"warn")});
+var tot=inc||1,np=Math.round(m.need/tot*100),wp=Math.round(m.want/tot*100),sp=Math.round(m.sav/tot*100);
+if(inc>0)out("Money split: needs "+np+"%, wants "+wp+"%, saved or invested "+sp+"% (goal 50/30/20).","hd");
+var hints=[],ess=Math.max(m.need,1),ef=(bankTot()+S.inv.fd)/ess;
+if(!S.banks.length)hints.push("Open a bank account: bank open sbi");
+if(S.debt>0)hints.push("Clear credit card debt first: repay AMOUNT");
+if(inc>0&&sp<10)hints.push("You saved under 10%. Pay yourself first with deposit or invest on salary day.");
+if(inc>0&&wp>40)hints.push("Wants are above 40% of income. Trim food delivery, subscriptions or gaming.");
+if(ef<3&&S.banks.length)hints.push("Emergency fund covers "+ef.toFixed(1)+" months. Build 3 to 6 before taking risk.");
+if(invTot()>0&&S.inv.stock>.3*invTot())hints.push("Over 30% of investments are in single stocks. Diversify.");
+if(!S.ins&&S.month>2)hints.push("No health insurance. One medical bill can wipe savings.");
+if(S.health<50)hints.push("Health is low. Exercise, rest and eat at home.");
+hints.slice(0,3).forEach(function(x){out("Coach: "+x,"warn")});
+S.mo={inc:0,need:0,want:0,sav:0};S.t=3;S.month++;
+if(S.health<=0){return end("Your health collapsed. Game over.")}
+if(S.month>GOAL){return end("You finished "+GOAL+" months!")}
+out("Month "+S.month+" begins. You have 3 time slots.","mu")};
+function end(msg){S.over=true;var sk=SK.reduce(function(a,s){return a+S.sk[s]},0),sc=Math.round(nw()/1000+S.health*10+S.happy*10+sk*500);
+out(msg,"hd");C.report();var g=sc>2500?"A: financially healthy life":sc>1200?"B: solid, keep improving":sc>500?"C: surviving, build savings":"D: restart and try the roadmap";out("Score "+sc+". Grade "+g+". Type reset to play again.","hd")}
+function boot(){if(load()){if(S.stage==="play"){out("Welcome back, "+S.name+". Month "+S.month+". Type help.","good")}else{L.textContent="";S=fresh();intro()}}else{S=fresh();intro()}head()}
+document.getElementById("f").addEventListener("submit",function(e){e.preventDefault();var i=document.getElementById("in"),v=i.value;i.value="";if(!v.trim())return;
+out("> "+v,"cmd");if(S.stage!=="play"){setup(v.trim());save();head();return}
+var a=v.trim().split(/\s+/),c=a.shift().toLowerCase();if(S.over&&c!=="reset"){out("Game over. Type reset to play again.","warn");return}
+var f=C[c]||C[AL[c]];if(!f){out("Unknown command. Type help.","warn")}else{try{f(a.map(function(x){return x.toLowerCase()}))}catch(err){out("Something went wrong. Type status.","bad")}}head();save()});
+boot();document.getElementById("in").focus();
+})();
+</script>
+</body>
+</html>
